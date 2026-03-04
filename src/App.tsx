@@ -1,8 +1,9 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { RendererManager, SceneManager } from '@/core/renderer';
-import { loadVti } from '@/data';
+import { loadVolume } from '@/data';
 import { appConfig } from '@/config';
 import { store } from '@/state';
+import type { LodLevel } from '@/state';
 
 type VolumeStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
@@ -20,15 +21,19 @@ export const App: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererManagerRef = useRef<RendererManager | null>(null);
   const sceneManagerRef = useRef<SceneManager | null>(null);
+  const lastLodLevelRef = useRef<LodLevel | null>(null);
   const [volumeStatus, setVolumeStatus] = useState<VolumeStatus>('idle');
   const [topologyThreshold, setTopologyThreshold] = useState(() =>
     store.getState().reduction.topologyThreshold,
   );
+  const [lodLevel, setLodLevel] = useState<LodLevel>(() => store.getState().reduction.lodLevel);
 
-  // Keep React state in sync with store so the slider reflects external updates
+  // Keep React state in sync with store so the slider and LOD buttons reflect external updates
   useEffect(() => {
     return store.subscribe(() => {
-      setTopologyThreshold(store.getState().reduction.topologyThreshold);
+      const { reduction } = store.getState();
+      setTopologyThreshold(reduction.topologyThreshold);
+      setLodLevel(reduction.lodLevel);
     });
   }, []);
 
@@ -52,27 +57,52 @@ export const App: React.FC = () => {
       sceneManager.setRenderer(rendererManager.getRenderer());
       rendererManager.startRenderLoop();
 
-      // When topology threshold changes, update volume OTF and re-render
+      const datasetId = appConfig.dataset.defaultDatasetId;
+
+      const applyVolume = (
+        vtkData: Awaited<ReturnType<typeof loadVolume>>,
+        threshold: number,
+        resetCamera = true,
+      ) => {
+        sceneManager.setVolumeData(vtkData, 'grayscale', threshold);
+        if (resetCamera) sceneManager.resetCamera();
+        rendererManager.render();
+      };
+
+      // When store changes: update OTF; if lodLevel changed, load that level's volume and update VolumeMapper
       unsubscribeStore = store.subscribe(() => {
-        const threshold = store.getState().reduction.topologyThreshold;
+        const { reduction } = store.getState();
+        const { topologyThreshold: threshold, lodLevel: currentLodLevel } = reduction;
+
         sceneManager.setTopologyThreshold(threshold);
         rendererManager.render();
+
+        const prevLodLevel = lastLodLevelRef.current;
+        if (prevLodLevel !== currentLodLevel) {
+          lastLodLevelRef.current = currentLodLevel;
+          loadVolume(datasetId, currentLodLevel)
+            .then((vtkData) => {
+              applyVolume(vtkData, threshold, false);
+            })
+            .catch(() => {
+              lastLodLevelRef.current = prevLodLevel;
+            });
+        }
       });
 
-      // Try to load default VTI so a volume is shown when the file exists
-      const defaultUrl = getDefaultVtiUrl();
+      // Initial load: use current lodLevel from store
+      const initialLodLevel = store.getState().reduction.lodLevel;
       const initialThreshold = store.getState().reduction.topologyThreshold;
+      lastLodLevelRef.current = initialLodLevel;
       setVolumeStatus('loading');
-      loadVti(defaultUrl)
+      loadVolume(datasetId, initialLodLevel)
         .then((vtkData) => {
-          // Use grayscale for 0–255; OTF uses topologyThreshold (below = 0 opacity, above = ramp)
-          sceneManager.setVolumeData(vtkData, 'grayscale', initialThreshold);
-          sceneManager.resetCamera();
-          rendererManager.render();
+          applyVolume(vtkData, initialThreshold);
           setVolumeStatus('loaded');
         })
         .catch(() => {
           setVolumeStatus('error');
+          lastLodLevelRef.current = null;
         });
     });
 
@@ -127,7 +157,7 @@ export const App: React.FC = () => {
         {statusMessage}
       </div>
 
-      {/* Topology threshold slider: sublevel-set filter (values below threshold = opacity 0) */}
+      {/* LOD level buttons + topology threshold slider */}
       {volumeStatus === 'loaded' && (
         <div
           style={{
@@ -135,11 +165,47 @@ export const App: React.FC = () => {
             bottom: 24,
             left: 24,
             right: 24,
-            maxWidth: 320,
+            maxWidth: 360,
             zIndex: 1,
             pointerEvents: 'auto',
           }}
         >
+          <div style={{ marginBottom: 12 }}>
+            <span
+              style={{
+                display: 'block',
+                color: '#fff',
+                fontFamily: 'system-ui',
+                fontSize: 12,
+                marginBottom: 6,
+                textShadow: '0 1px 2px rgba(0,0,0,0.8)',
+              }}
+            >
+              LOD level
+            </span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {(['full', 'high', 'medium', 'low'] as const).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => store.setLodLevel(level)}
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: 12,
+                    fontFamily: 'system-ui',
+                    cursor: 'pointer',
+                    border: '1px solid rgba(255,255,255,0.4)',
+                    borderRadius: 4,
+                    background: lodLevel === level ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                  }}
+                  data-testid={`lod-${level}`}
+                >
+                  {level === 'full' ? 'Full' : level.charAt(0).toUpperCase() + level.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
           <label
             style={{
               display: 'block',
