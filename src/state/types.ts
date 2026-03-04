@@ -12,6 +12,15 @@ export interface ReductionState {
   lodLevel: LodLevel;
 }
 
+/** Stats for the currently loaded volume (updated when volume or LOD changes). */
+export interface VolumeStats {
+  dimensions: readonly [number, number, number];
+  spacing: readonly [number, number, number];
+  voxelCount: number;
+  loadTimeMs: number;
+}
+
 export interface AppState {
   reduction: ReductionState;
+  volumeStats: VolumeStats | null;
 }

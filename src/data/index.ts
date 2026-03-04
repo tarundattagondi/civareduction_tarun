@@ -41,9 +41,11 @@ export type {
 export {
   DataLoader,
   DataValidator,
+  getVolumeStatsFromVtkImageData,
   getVtiUrlForLod,
   loadVolume,
   loadVti,
   loadVtiAsVolume,
   volumeFromVtkImageData,
 } from './data-loader';
+export type { VolumeStatsFromVtk } from './data-loader';

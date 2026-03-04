@@ -1,2 +1,2 @@
-export type { AppState, LodLevel, ReductionState } from './types';
+export type { AppState, LodLevel, ReductionState, VolumeStats } from './types';
 export { store } from './store';

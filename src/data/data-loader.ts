@@ -47,6 +47,22 @@ export function volumeFromVtkImageData(vtkImageData: VTKImageData): LoadedVolume
   };
 }
 
+/** Stats extracted from VTK ImageData for display (dimensions, spacing, voxel count). */
+export interface VolumeStatsFromVtk {
+  dimensions: readonly [number, number, number];
+  spacing: readonly [number, number, number];
+  voxelCount: number;
+}
+
+/** Extract dimensions, spacing, and voxel count from VTK ImageData. */
+export function getVolumeStatsFromVtkImageData(vtkImageData: VTKImageData): VolumeStatsFromVtk {
+  const vtk = vtkImageData as VTKImageDataLike;
+  const dimensions = vtk.getDimensions() as [number, number, number];
+  const spacing = vtk.getSpacing() as [number, number, number];
+  const voxelCount = dimensions[0] * dimensions[1] * dimensions[2];
+  return { dimensions, spacing, voxelCount };
+}
+
 /**
  * Builds the VTI URL for a dataset and LOD level.
  * - full → `${basePath}/${datasetId}.vti`

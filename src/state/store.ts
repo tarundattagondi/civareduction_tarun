@@ -3,13 +3,14 @@
  * Actions update state and notify subscribers. No UI in this module.
  */
 
-import type { AppState, LodLevel } from './types';
+import type { AppState, LodLevel, VolumeStats } from './types';
 
 const initialState: AppState = {
   reduction: {
     topologyThreshold: 0,
     lodLevel: 'high',
   },
+  volumeStats: null,
 };
 
 let state: AppState = { ...initialState };
@@ -51,6 +52,11 @@ function setLodLevel(level: LodLevel): void {
   });
 }
 
+/** Set stats for the currently loaded volume (dimensions, voxel count, load time). */
+function setVolumeStats(stats: VolumeStats | null): void {
+  setState({ volumeStats: stats });
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.push(listener);
   return () => {
@@ -64,5 +70,6 @@ export const store = {
   setState,
   setTopologyThreshold,
   setLodLevel,
+  setVolumeStats,
   subscribe,
 };
