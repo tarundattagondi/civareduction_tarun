@@ -34,12 +34,15 @@ export type {
   LoadedVolume,
   Dimensions,
   Extent,
+  LodLevel,
   Vec3,
   VTKImageData,
 } from './types';
 export {
   DataLoader,
   DataValidator,
+  getVtiUrlForLod,
+  loadVolume,
   loadVti,
   loadVtiAsVolume,
   volumeFromVtkImageData,

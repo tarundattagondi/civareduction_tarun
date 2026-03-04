@@ -46,11 +46,39 @@ npm run preview
 - `npm run type-check` - Run TypeScript type checking
 - `npm run test` - Run tests
 
+## Generating LOD volumes (Python)
+
+The app can use multiple resolutions of the same volume (256³, 128³, 64³) for level-of-detail rendering. To generate these from a single source VTI:
+
+1. **Install VTK for Python:**
+   ```bash
+   pip install vtk
+   ```
+
+2. **Run the LOD generator** (from the project root):
+   ```bash
+   python scripts/generate_lod.py path/to/source.vti
+   ```
+   This writes `volume_256.vti`, `volume_128.vti`, and `volume_64.vti` under `data/datasets/` by default.
+
+3. **Optional arguments:**
+   - `--output-dir`, `-o` — Output directory (default: `data/datasets`).
+   - `--base-name`, `-n` — Base name for files (default: `volume` → `volume_256.vti`, etc.).
+
+   **Example:** generate from `data/datasets/ctBones.vti` and name outputs like the existing LOD set:
+   ```bash
+   python scripts/generate_lod.py data/datasets/ctBones.vti --output-dir data/datasets --base-name ctBones
+   ```
+   This creates `ctBones_256.vti`, `ctBones_128.vti`, `ctBones_64.vti` (overwrites or adds to existing).
+
+The script uses VTK’s `vtkImageShrink3D` with averaging to downsample the source volume. The source dimension must be divisible by 256, 128, and 64 (e.g. 256³ or 512³).
+
 ## Project Structure
 
 ```
 ├── src/              # Source code (TypeScript/TSX)
 ├── public/           # Static assets
+├── scripts/          # Build/data scripts (e.g. generate_lod.py)
 ├── docs/             # Documentation
 ├── data/             # Data files (use config, not hardcoded paths)
 ├── dist/             # Production build output

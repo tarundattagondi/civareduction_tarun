@@ -2,6 +2,9 @@
  * Type definitions for data module
  */
 
+/** LOD (level of detail) for volumetric datasets. Matches filenames: datasetId.vti (full), datasetId_high.vti (256³), etc. */
+export type LodLevel = 'full' | 'high' | 'medium' | 'low';
+
 /** VTK.js ImageData instance (from @kitware/vtk.js/Common/DataModel/ImageData). Typed as unknown to avoid pulling in VTK types; cast at use site. */
 export type VTKImageData = unknown;
 

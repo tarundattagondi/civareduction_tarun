@@ -4,7 +4,8 @@
  */
 
 import vtkXMLImageDataReader from '@kitware/vtk.js/IO/XML/XMLImageDataReader';
-import type { LoadedVolume, VTKImageData } from './types';
+import type { LoadedVolume, LodLevel, VTKImageData } from './types';
+import { appConfig } from '@/config';
 
 /** Minimal VTK ImageData-like interface used only for extraction (avoids importing VTK types). */
 interface VTKImageDataLike {
@@ -47,6 +48,31 @@ export function volumeFromVtkImageData(vtkImageData: VTKImageData): LoadedVolume
 }
 
 /**
+ * Builds the VTI URL for a dataset and LOD level.
+ * - full → `${basePath}/${datasetId}.vti`
+ * - high | medium | low → `${basePath}/${datasetId}_${lodLevel}.vti`
+ */
+export function getVtiUrlForLod(basePath: string, datasetId: string, lodLevel: LodLevel): string {
+  const base = basePath.replace(/\/$/, '');
+  const suffix = lodLevel === 'full' ? '' : `_${lodLevel}`;
+  return `${base}/${datasetId}${suffix}.vti`;
+}
+
+/**
+ * Loads the correct VTI for the given dataset and LOD level (uses app config base path).
+ * E.g. loadVolume('ctBones', 'high') → loads /data/datasets/ctBones_high.vti.
+ *
+ * @param datasetId - Dataset id (e.g. 'ctBones')
+ * @param lodLevel - 'full' (default), 'high' (256³), 'medium' (128³), 'low' (64³)
+ * @returns Promise resolving to the VTK ImageData instance
+ */
+export async function loadVolume(datasetId: string, lodLevel: LodLevel = 'full'): Promise<VTKImageData> {
+  const basePath = appConfig.dataset.basePath;
+  const url = getVtiUrlForLod(basePath, datasetId, lodLevel);
+  return loadVti(url);
+}
+
+/**
  * Loads a single .vti (VTK Image Data) file from the given URL and returns
  * the parsed VTK ImageData dataset. The URL must be reachable by the runtime
  * (e.g. same-origin for dev, or a full URL).
@@ -81,6 +107,11 @@ export class DataLoader {
   /** Load VTI and return raw VTK ImageData. */
   async loadVti(url: string): Promise<VTKImageData> {
     return loadVti(url);
+  }
+
+  /** Load the correct VTI for dataset and LOD level; returns raw VTK ImageData. */
+  async loadVolume(datasetId: string, lodLevel: LodLevel = 'full'): Promise<VTKImageData> {
+    return loadVolume(datasetId, lodLevel);
   }
 
   /** Load VTI and return LoadedVolume (thin abstraction, no VTK dependency for callers). */

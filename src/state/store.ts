@@ -3,11 +3,12 @@
  * Actions update state and notify subscribers. No UI in this module.
  */
 
-import type { AppState } from './types';
+import type { AppState, LodLevel } from './types';
 
 const initialState: AppState = {
   reduction: {
     topologyThreshold: 0,
+    lodLevel: 'high',
   },
 };
 
@@ -40,6 +41,16 @@ function setTopologyThreshold(value: number): void {
   });
 }
 
+/** Set the LOD level (e.g. 'high' | 'medium' | 'low' | 'full'). */
+function setLodLevel(level: LodLevel): void {
+  setState({
+    reduction: {
+      ...state.reduction,
+      lodLevel: level,
+    },
+  });
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.push(listener);
   return () => {
@@ -52,5 +63,6 @@ export const store = {
   getState,
   setState,
   setTopologyThreshold,
+  setLodLevel,
   subscribe,
 };

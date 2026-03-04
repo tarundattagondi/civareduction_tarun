@@ -23,3 +23,14 @@ All files are valid **VTK ImageData** XML with:
 - Origin `0 0 0`; scalar range 0–255 (suitable for bone/grayscale presets)
 
 The app loads the default from config: base path `/data/datasets`, default ID `ctBones` → `/data/datasets/ctBones.vti`. In dev, the Vite plugin serves `data/datasets/` at that URL.
+
+## Generating LOD files (256³, 128³, 64³)
+
+From the **project root**, run:
+
+```bash
+pip install vtk
+python scripts/generate_lod.py data/datasets/ctBones.vti --output-dir data/datasets --base-name ctBones
+```
+
+This produces `ctBones_256.vti`, `ctBones_128.vti`, `ctBones_64.vti` in `data/datasets/`. See the main [README](../README.md#generating-lod-volumes-python) for more options.
