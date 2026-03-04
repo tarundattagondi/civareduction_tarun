@@ -75,6 +75,7 @@ export class RendererManager {
         }
         renderWindow.render();
 
+        // VTK Interactor — mouse drag rotates/pans/zooms the camera (TrackballCamera style).
         const interactor = vtkRenderWindowInteractor.newInstance();
         interactor.setInteractorStyle(vtkInteractorStyleTrackballCamera.newInstance());
         interactor.setView(openGLRenderWindow);

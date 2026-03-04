@@ -64,7 +64,7 @@ export const App: React.FC = () => {
     volumeStatus === 'loading'
       ? 'Loading volume…'
       : volumeStatus === 'loaded'
-        ? 'Volume loaded — drag to move'
+        ? 'Volume loaded — Left-drag: rotate · Shift+drag: pan · Scroll: zoom'
         : volumeStatus === 'error'
           ? `No volume at ${getDefaultVtiUrl()}. Add a .vti file there or set VITE_DATA_PATH / VITE_DEFAULT_DATASET.`
           : 'CIVA Reduction';
