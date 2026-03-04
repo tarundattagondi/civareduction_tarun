@@ -1,6 +1,7 @@
 /**
  * Scene Manager
  * Creates and manages the 3D scene: volume (VolumeMapper + Volume) with OTF/CTF.
+ * Supports topology-aligned OTF: values below topologyThreshold have opacity 0, above threshold visible (ramp).
  */
 
 import vtkVolume from '@kitware/vtk.js/Rendering/Core/Volume';
@@ -11,6 +12,9 @@ import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransf
 
 /** Preset for volume color/opacity. */
 export type VolumePreset = 'grayscale' | 'bone';
+
+/** Scalar range for thresholded OTF (our datasets are 0–255). */
+const SCALAR_RANGE: [number, number] = [0, 255];
 
 /** VTK ImageData (from loadVti). Typed as unknown to avoid data module dependency. */
 type VTKImageDataLike = unknown;
@@ -72,10 +76,38 @@ export class SceneManager {
   }
 
   /**
+   * Build an opacity transfer function for topology-aligned reduction:
+   * - Values **below** topologyThreshold → opacity 0 (invisible, sublevel-set removed).
+   * - Values **at and above** threshold → visible via a ramp (0 at threshold, up to 0.85 at max).
+   * Scalar range is SCALAR_RANGE (0–255). When threshold changes, caller should update OTF and re-render.
+   */
+  private static buildThresholdedOTF(threshold: number): ReturnType<typeof vtkPiecewiseFunction.newInstance> {
+    const otf = vtkPiecewiseFunction.newInstance();
+    const [minVal, maxVal] = SCALAR_RANGE;
+    const t = Math.max(minVal, Math.min(maxVal, threshold));
+    if (t >= maxVal) {
+      otf.addPoint(minVal, 0);
+      otf.addPoint(maxVal, 0);
+      return otf;
+    }
+    otf.addPoint(minVal, 0);
+    otf.addPoint(t, 0);
+    const span = maxVal - t;
+    otf.addPoint(t + span * 0.2, 0.35);
+    otf.addPoint(maxVal, 0.85);
+    return otf;
+  }
+
+  /**
    * Set volume image data and add a volume to the scene with the given preset.
+   * Uses topologyThreshold for the OTF: below threshold = opacity 0, above = ramp.
    * imageData must be a VTK ImageData instance (e.g. from loadVti()).
    */
-  setVolumeData(imageData: VTKImageDataLike, preset: VolumePreset = 'grayscale'): void {
+  setVolumeData(
+    imageData: VTKImageDataLike,
+    preset: VolumePreset = 'grayscale',
+    topologyThreshold: number = 0,
+  ): void {
     if (this.renderer == null) {
       throw new Error('SceneManager: setRenderer() must be called before setVolumeData().');
     }
@@ -86,10 +118,11 @@ export class SceneManager {
     mapper.setInputData(imageData as Parameters<typeof mapper.setInputData>[0]);
 
     const volumeProperty = vtkVolumeProperty.newInstance();
-    const { otf, ctf } =
+    const otf = SceneManager.buildThresholdedOTF(topologyThreshold);
+    const ctf =
       preset === 'bone'
-        ? SceneManager.buildBoneTransferFunctions()
-        : SceneManager.buildGrayscaleTransferFunctions();
+        ? SceneManager.buildBoneTransferFunctions().ctf
+        : SceneManager.buildGrayscaleTransferFunctions().ctf;
     volumeProperty.setScalarOpacity(0, otf);
     volumeProperty.setRGBTransferFunction(0, ctf);
 
@@ -100,6 +133,18 @@ export class SceneManager {
     this.renderer.addVolume(volume);
     this.volumeMapper = mapper;
     this.volume = volume;
+  }
+
+  /**
+   * Update the volume's opacity transfer function to use the new topology threshold.
+   * Values below threshold → opacity 0; above → visible (ramp). Triggers no render by itself; caller should re-render.
+   */
+  setTopologyThreshold(threshold: number): void {
+    if (this.volume == null) return;
+    const property = this.volume.getProperty();
+    if (property == null) return;
+    const otf = SceneManager.buildThresholdedOTF(threshold);
+    property.setScalarOpacity(0, otf);
   }
 
   /** Remove the current volume from the scene. */
