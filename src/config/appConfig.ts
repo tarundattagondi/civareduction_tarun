@@ -28,6 +28,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     defaultDatasetId: getEnvString('DEFAULT_DATASET', 'ctBones'),
     maxSizeMB: getEnvNumber('DATA_MAX_SIZE_MB', 1000),
     supportedFormats: ['vti', 'vtr', 'vts', 'json', 'csv', 'bin'],
+    reductionApiUrl: getEnvString('REDUCTION_API_URL', 'http://localhost:8000'),
   },
 
   lod: {
@@ -54,6 +55,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     gridCellSizeM: getEnvNumber('RENDER_GRID_CELL_SIZE_M', 10),
     antialiasEnabled: getEnvBoolean('RENDER_ANTIALIAS_ENABLED', true),
     targetFPS: getEnvNumber('RENDER_TARGET_FPS', 60),
+    scalarRangeMin: getEnvNumber('RENDER_SCALAR_RANGE_MIN', 0),
+    scalarRangeMax: getEnvNumber('RENDER_SCALAR_RANGE_MAX', 255),
   },
 
   xr: {
@@ -77,6 +80,12 @@ export const DEFAULT_CONFIG: AppConfig = {
     memoryWarningThresholdMB: getEnvNumber('PERF_MEMORY_WARNING_THRESHOLD_MB', 512),
     autoOptimizeEnabled: getEnvBoolean('PERF_AUTO_OPTIMIZE_ENABLED', true),
     autoOptimizeFPSThreshold: getEnvNumber('PERF_AUTO_OPTIMIZE_FPS_THRESHOLD', 30),
+  },
+
+  topology: {
+    thresholdMin: getEnvNumber('TOPOLOGY_THRESHOLD_MIN', 0),
+    thresholdMax: getEnvNumber('TOPOLOGY_THRESHOLD_MAX', 255),
+    thresholdDefault: getEnvNumber('TOPOLOGY_THRESHOLD_DEFAULT', 0),
   },
 };
 

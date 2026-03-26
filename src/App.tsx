@@ -4,18 +4,26 @@ import { getVolumeStatsFromVtkImageData, loadVolume } from '@/data';
 import { appConfig } from '@/config';
 import { store } from '@/state';
 import type { LodLevel, VolumeStats } from '@/state';
+import {
+  supportsImmersiveVR,
+  XRSessionManager,
+  XRInputManager,
+} from '@/core/webxr';
 
 type VolumeStatus = 'idle' | 'loading' | 'loaded' | 'error';
+
+/** Backend health from GET /api/health: whether TTK and VTK are available. */
+interface BackendHealth {
+  ok: boolean;
+  vtk: boolean;
+  ttk: boolean;
+}
 
 function getDefaultVtiUrl(): string {
   const base = appConfig.dataset.basePath.replace(/\/$/, '');
   const id = appConfig.dataset.defaultDatasetId;
   return `${base}/${id}.vti`;
 }
-
-/** Scalar range for topology threshold (matches scene-manager OTF). */
-const THRESHOLD_MIN = 0;
-const THRESHOLD_MAX = 255;
 
 export const App: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -28,6 +36,25 @@ export const App: React.FC = () => {
   );
   const [lodLevel, setLodLevel] = useState<LodLevel>(() => store.getState().reduction.lodLevel);
   const [volumeStats, setVolumeStats] = useState<VolumeStats | null>(() => store.getState().volumeStats);
+  const [backendHealth, setBackendHealth] = useState<BackendHealth | null>(null);
+  const [xrSupported, setXrSupported] = useState<boolean>(false);
+  const [xrActive, setXrActive] = useState<boolean>(false);
+  const xrSessionManagerRef = useRef<XRSessionManager | null>(null);
+  const xrInputManagerRef = useRef<XRInputManager | null>(null);
+
+  // When using reduction API, fetch backend health to show whether TTK is in use
+  useEffect(() => {
+    const apiUrl = appConfig.dataset.reductionApiUrl?.trim();
+    if (!apiUrl) {
+      setBackendHealth(null);
+      return;
+    }
+    const base = apiUrl.replace(/\/$/, '');
+    fetch(`${base}/api/health`)
+      .then((res) => res.json())
+      .then((data: BackendHealth) => setBackendHealth(data))
+      .catch(() => setBackendHealth(null));
+  }, []);
 
   // Keep React state in sync with store (slider, LOD buttons, volume stats)
   useEffect(() => {
@@ -37,6 +64,25 @@ export const App: React.FC = () => {
       setLodLevel(s.reduction.lodLevel);
       setVolumeStats(s.volumeStats);
     });
+  }, []);
+
+  // WebXR feature detection — graceful fallback to desktop when unsupported
+  useEffect(() => {
+    if (!appConfig.xr.enabled) {
+      setXrSupported(false);
+      return;
+    }
+    let cancelled = false;
+    supportsImmersiveVR()
+      .then((supported) => {
+        if (!cancelled) setXrSupported(supported);
+      })
+      .catch(() => {
+        if (!cancelled) setXrSupported(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -55,9 +101,21 @@ export const App: React.FC = () => {
 
     let unsubscribeStore: (() => void) | undefined;
 
+    const xrSessionManager = new XRSessionManager({
+      controllerRays: true,
+    });
+    const xrInputManager = new XRInputManager();
+    xrSessionManagerRef.current = xrSessionManager;
+    xrInputManagerRef.current = xrInputManager;
+
     rendererManager.init(() => {
       sceneManager.setRenderer(rendererManager.getRenderer());
       rendererManager.startRenderLoop();
+
+      const glWindow = rendererManager.getOpenGLRenderWindow();
+      if (glWindow != null) {
+        xrSessionManager.setRenderWindow(glWindow);
+      }
 
       const datasetId = appConfig.dataset.defaultDatasetId;
 
@@ -123,6 +181,9 @@ export const App: React.FC = () => {
 
     return () => {
       unsubscribeStore?.();
+      xrSessionManager.endSession().catch(() => {});
+      xrSessionManagerRef.current = null;
+      xrInputManagerRef.current = null;
       rendererManager.stopRenderLoop();
       sceneManager.dispose();
       rendererManager.dispose();
@@ -130,6 +191,36 @@ export const App: React.FC = () => {
       sceneManagerRef.current = null;
     };
   }, []);
+
+  const handleEnterVR = async () => {
+    const mgr = xrSessionManagerRef.current;
+    if (mgr == null) return;
+    const result = await mgr.startSession();
+    if (result.started) {
+      setXrActive(true);
+      const checkSession = () => {
+        const session = mgr.getSession();
+        if (session != null) {
+          xrInputManagerRef.current?.setSession(session);
+          session.addEventListener('end', () => {
+            setXrActive(false);
+            xrInputManagerRef.current?.setSession(null);
+          });
+          return;
+        }
+        requestAnimationFrame(checkSession);
+      };
+      requestAnimationFrame(checkSession);
+    }
+  };
+
+  const handleExitVR = async () => {
+    const mgr = xrSessionManagerRef.current;
+    if (mgr == null) return;
+    await mgr.endSession();
+    setXrActive(false);
+    xrInputManagerRef.current?.setSession(null);
+  };
 
   const statusMessage =
     volumeStatus === 'loading'
@@ -208,6 +299,62 @@ export const App: React.FC = () => {
           <p style={{ margin: '8px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.65)', lineHeight: 1.4 }}>
             {statusMessage}
           </p>
+          {/* Show how reduction is done: TTK vs VTK fallback vs static */}
+          {appConfig.dataset.reductionApiUrl ? (
+            <p
+              style={{ margin: '8px 0 0', fontSize: 12, color: 'rgba(255,255,255,0.55)', lineHeight: 1.4 }}
+              data-testid="reduction-backend"
+            >
+              Reduction:{' '}
+              {backendHealth == null ? (
+                <span>checking backend…</span>
+              ) : backendHealth.ttk ? (
+                <strong style={{ color: 'rgba(99, 102, 241, 0.95)' }}>Topology ToolKit (TTK)</strong>
+              ) : backendHealth.vtk ? (
+                <span>VTK fallback (TTK not installed)</span>
+              ) : (
+                <span>backend error</span>
+              )}
+            </p>
+          ) : (
+            <p
+              style={{ margin: '8px 0 0', fontSize: 12, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}
+              data-testid="reduction-backend"
+            >
+              Reduction: static files
+            </p>
+          )}
+
+          {appConfig.xr.enabled && (
+            <div style={{ marginTop: 12 }}>
+              <div style={sectionLabelStyle}>WebXR</div>
+              {xrSupported ? (
+                xrActive ? (
+                  <button
+                    type="button"
+                    onClick={handleExitVR}
+                    style={{ ...buttonBaseStyle, background: 'rgba(239, 68, 68, 0.2)', borderColor: 'rgba(239, 68, 68, 0.4)' }}
+                    data-testid="exit-vr"
+                  >
+                    Exit VR
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleEnterVR}
+                    style={buttonBaseStyle}
+                    data-testid="enter-vr"
+                  >
+                    Enter VR
+                  </button>
+                )
+              ) : (
+                <p style={{ margin: 0, fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+                  VR not available
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {volumeStatus === 'loaded' && (
@@ -280,8 +427,8 @@ export const App: React.FC = () => {
               </div>
               <input
                 type="range"
-                min={THRESHOLD_MIN}
-                max={THRESHOLD_MAX}
+                min={appConfig.topology.thresholdMin}
+                max={appConfig.topology.thresholdMax}
                 step={1}
                 value={topologyThreshold}
                 onChange={(e) => store.setTopologyThreshold(Number(e.target.value))}

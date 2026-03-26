@@ -10,12 +10,11 @@ This directory contains datasets and data files.
 
 ## Verified datasets (`data/datasets/`)
 
-| File               | Dimensions | Spacing   | Format   | Notes                    |
-|--------------------|------------|-----------|----------|--------------------------|
-| `ctBones.vti`      | 256×256×256| 1 1 1     | Float64  | Default volume (app loads this) |
-| `ctBones_high.vti` | 256×256×256| 1 1 1     | Float64  | Same res as ctBones       |
-| `ctBones_medium.vti`| 128×128×128| 2 2 2     | Float64  | LOD medium                |
-| `ctBones_low.vti`  | 64×64×64   | 4 4 4     | Float64  | LOD low                   |
+| File          | Dimensions   | Spacing | Format  | Notes                                      |
+|---------------|--------------|--------|--------|--------------------------------------------|
+| `ctBones.vti` | 256×256×256  | 1 1 1  | Float64 | Source volume; app and backend use this.   |
+
+LOD files (e.g. `ctBones_high.vti`) are no longer stored here; reduction is done by the backend (TTK/VTK) or the app falls back to this full-resolution file.
 
 All files are valid **VTK ImageData** XML with:
 - `PointData` scalars (Float64)
@@ -24,13 +23,6 @@ All files are valid **VTK ImageData** XML with:
 
 The app loads the default from config: base path `/data/datasets`, default ID `ctBones` → `/data/datasets/ctBones.vti`. In dev, the Vite plugin serves `data/datasets/` at that URL.
 
-## Generating LOD files (256³, 128³, 64³)
+## Dynamic reduction (backend)
 
-From the **project root**, run:
-
-```bash
-pip install vtk
-python scripts/generate_lod.py data/datasets/ctBones.vti --output-dir data/datasets --base-name ctBones
-```
-
-This produces `ctBones_256.vti`, `ctBones_128.vti`, `ctBones_64.vti` in `data/datasets/`. See the main [README](../README.md#generating-lod-volumes-python) for more options.
+Volume levels (Full / High / Medium / Low) are produced **on demand** by the Python backend using [TTK](https://topology-tool-kit.github.io/) when available. Place the **source** VTI (e.g. `ctBones.vti`) in `data/datasets/` and run the backend; see the main [README](../README.md#dynamic-topology-aligned-reduction-backend--ttk) for setup.

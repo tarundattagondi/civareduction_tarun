@@ -30,3 +30,4 @@
 // Export public API
 export type { MetricPoint, PerformanceMetrics } from './types';
 export { MetricsCollector, PerformanceMonitor } from './metrics-collector';
+export { logger } from './logging';

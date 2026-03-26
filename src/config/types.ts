@@ -7,6 +7,8 @@ export interface DatasetConfig {
   defaultDatasetId: string;
   maxSizeMB: number;
   supportedFormats: string[];
+  /** Base URL for dynamic reduction API (e.g. http://localhost:8000). If set, volume loading uses backend TTK reduction. */
+  reductionApiUrl: string;
 }
 
 export interface LODConfig {
@@ -33,6 +35,9 @@ export interface RenderingConfig {
   gridCellSizeM: number;
   antialiasEnabled: boolean;
   targetFPS: number;
+  /** Scalar range for transfer functions (e.g. [0, 255] for 8-bit CT). No magic numbers. */
+  scalarRangeMin: number;
+  scalarRangeMax: number;
 }
 
 export interface XRConfig {
@@ -58,6 +63,13 @@ export interface PerformanceConfig {
   autoOptimizeFPSThreshold: number;
 }
 
+/** Topology-aligned reduction (sublevel-set filter) threshold bounds. No magic numbers; use config. */
+export interface TopologyConfig {
+  thresholdMin: number;
+  thresholdMax: number;
+  thresholdDefault: number;
+}
+
 export interface AppConfig {
   appName: string;
   version: string;
@@ -69,4 +81,5 @@ export interface AppConfig {
   xr: XRConfig;
   logging: LoggingConfig;
   performance: PerformanceConfig;
+  topology: TopologyConfig;
 }

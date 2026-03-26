@@ -31,3 +31,5 @@ export type { RendererConfig, SceneConfig, CameraConfig } from './types';
 export type { VolumePreset } from './scene-manager';
 export { RendererManager } from './renderer-manager';
 export { SceneManager } from './scene-manager';
+export { validateVolumeData } from './rendering-validation';
+export type { ValidationResult } from './rendering-validation';

@@ -75,17 +75,71 @@ export function getVtiUrlForLod(basePath: string, datasetId: string, lodLevel: L
 }
 
 /**
- * Loads the correct VTI for the given dataset and LOD level (uses app config base path).
- * E.g. loadVolume('ctBones', 'high') → loads /data/datasets/ctBones_high.vti.
- *
- * @param datasetId - Dataset id (e.g. 'ctBones')
- * @param lodLevel - 'full' (default), 'high' (256³), 'medium' (128³), 'low' (64³)
- * @returns Promise resolving to the VTK ImageData instance
+ * Loads reduced VTI from the backend reduction API (TTK when available).
+ * Uses POST /api/reduce; response is VTI bytes parsed via blob URL.
+ * Optional signal supports cancellation (e.g. from async loader).
  */
-export async function loadVolume(datasetId: string, lodLevel: LodLevel = 'full'): Promise<VTKImageData> {
+export async function loadVolumeFromBackend(
+  datasetId: string,
+  lodLevel: LodLevel = 'full',
+  signal?: AbortSignal,
+): Promise<VTKImageData> {
+  const base = appConfig.dataset.reductionApiUrl.replace(/\/$/, '');
+  const res = await fetch(`${base}/api/reduce`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ datasetId, level: lodLevel }),
+    signal,
+  });
+  if (!res.ok) {
+    const msg = await res.text().catch(() => res.statusText);
+    throw new Error(`Reduction API error: ${res.status} ${msg}`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    return await loadVti(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Load from static base path (full or LOD URL with fallback to full). */
+async function loadVolumeStatic(datasetId: string, lodLevel: LodLevel): Promise<VTKImageData> {
   const basePath = appConfig.dataset.basePath;
   const url = getVtiUrlForLod(basePath, datasetId, lodLevel);
-  return loadVti(url);
+  try {
+    return await loadVti(url);
+  } catch (err) {
+    if (lodLevel === 'full') throw err;
+    const fullUrl = getVtiUrlForLod(basePath, datasetId, 'full');
+    return loadVti(fullUrl);
+  }
+}
+
+/**
+ * Loads the correct VTI for the given dataset and reduction level.
+ * Uses backend (TTK-based dynamic reduction) when reductionApiUrl is set; falls back to static if backend fails.
+ * Optional signal supports cancellation (e.g. from async loader).
+ *
+ * @param datasetId - Dataset id (e.g. 'ctBones')
+ * @param lodLevel - 'full', 'high', 'medium', 'low'
+ * @returns Promise resolving to the VTK ImageData instance
+ */
+export async function loadVolume(
+  datasetId: string,
+  lodLevel: LodLevel = 'full',
+  signal?: AbortSignal,
+): Promise<VTKImageData> {
+  const apiUrl = appConfig.dataset.reductionApiUrl?.trim();
+  if (apiUrl) {
+    try {
+      return await loadVolumeFromBackend(datasetId, lodLevel, signal);
+    } catch {
+      return loadVolumeStatic(datasetId, lodLevel);
+    }
+  }
+  return loadVolumeStatic(datasetId, lodLevel);
 }
 
 /**

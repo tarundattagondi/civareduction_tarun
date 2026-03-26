@@ -128,6 +128,14 @@ export class RendererManager {
     return this.renderWindow;
   }
 
+  /**
+   * Get the OpenGL render window (for WebXR layer only). No XR logic in renderer.
+   * Returns null if not initialized.
+   */
+  getOpenGLRenderWindow(): ReturnType<typeof vtkOpenGLRenderWindow.newInstance> | null {
+    return this.openGLRenderWindow;
+  }
+
   /** Get the VTK renderer. */
   getRenderer(): ReturnType<typeof vtkRenderer.newInstance> {
     if (this.renderWindow == null) {

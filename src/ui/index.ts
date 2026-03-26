@@ -37,3 +37,5 @@
 
 // Export public API
 export type { ComponentProps } from './types';
+export { store } from './state';
+export type { AppState, LodLevel, ReductionState, ScalarState, VolumeStats } from './state';

@@ -44,8 +44,24 @@ export {
   getVolumeStatsFromVtkImageData,
   getVtiUrlForLod,
   loadVolume,
+  loadVolumeFromBackend,
   loadVti,
   loadVtiAsVolume,
   volumeFromVtkImageData,
 } from './data-loader';
 export type { VolumeStatsFromVtk } from './data-loader';
+export type {
+  DatasetDescriptor,
+  ScalarFieldDescriptor,
+  ResolutionLevel,
+} from './dataset-descriptor';
+export {
+  voxelCountFromDimensions,
+  resolutionToLodLevel,
+} from './dataset-descriptor';
+export type { LoadProgress, LoadOptions, LoadResult } from './async-loader';
+export { loadVolumeAsync, loadDescriptor, LoadError } from './async-loader';
+export { SpatialLODManager } from './lod-manager';
+export type { LODStateTransition, LODRegion } from './lod-manager';
+export { FeatureManager } from './feature-manager';
+export type { FeatureDatasetInfo } from './feature-manager';

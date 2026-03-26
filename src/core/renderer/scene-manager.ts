@@ -9,12 +9,11 @@ import vtkVolumeMapper from '@kitware/vtk.js/Rendering/Core/VolumeMapper';
 import vtkVolumeProperty from '@kitware/vtk.js/Rendering/Core/VolumeProperty';
 import vtkPiecewiseFunction from '@kitware/vtk.js/Common/DataModel/PiecewiseFunction';
 import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction';
+import { appConfig } from '@/config';
+import { validateVolumeData } from './rendering-validation';
 
 /** Preset for volume color/opacity. */
 export type VolumePreset = 'grayscale' | 'bone';
-
-/** Scalar range for thresholded OTF (our datasets are 0–255). */
-const SCALAR_RANGE: [number, number] = [0, 255];
 
 /** VTK ImageData (from loadVti). Typed as unknown to avoid data module dependency. */
 type VTKImageDataLike = unknown;
@@ -79,11 +78,12 @@ export class SceneManager {
    * Build an opacity transfer function for topology-aligned reduction:
    * - Values **below** topologyThreshold → opacity 0 (invisible, sublevel-set removed).
    * - Values **at and above** threshold → visible via a ramp (0 at threshold, up to 0.85 at max).
-   * Scalar range is SCALAR_RANGE (0–255). When threshold changes, caller should update OTF and re-render.
+   * Scalar range from config (no magic numbers). When threshold changes, caller should update OTF and re-render.
    */
   private static buildThresholdedOTF(threshold: number): ReturnType<typeof vtkPiecewiseFunction.newInstance> {
     const otf = vtkPiecewiseFunction.newInstance();
-    const [minVal, maxVal] = SCALAR_RANGE;
+    const minVal = appConfig.rendering.scalarRangeMin;
+    const maxVal = appConfig.rendering.scalarRangeMax;
     const t = Math.max(minVal, Math.min(maxVal, threshold));
     if (t >= maxVal) {
       otf.addPoint(minVal, 0);
@@ -100,6 +100,7 @@ export class SceneManager {
 
   /**
    * Set volume image data and add a volume to the scene with the given preset.
+   * Validates bounds, orientation, and buffers (no NaNs) before rendering.
    * Uses topologyThreshold for the OTF: below threshold = opacity 0, above = ramp.
    * imageData must be a VTK ImageData instance (e.g. from loadVti()).
    */
@@ -110,6 +111,11 @@ export class SceneManager {
   ): void {
     if (this.renderer == null) {
       throw new Error('SceneManager: setRenderer() must be called before setVolumeData().');
+    }
+
+    const validation = validateVolumeData(imageData);
+    if (!validation.valid) {
+      throw new Error(`Volume validation failed: ${validation.errors.join('; ')}`);
     }
 
     this.removeVolume();

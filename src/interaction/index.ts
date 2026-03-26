@@ -30,3 +30,7 @@
 // Export public API
 export type { InputEvent, GestureType } from './types';
 export { InputManager, GestureRecognizer } from './input-manager';
+export { InteractionController } from './controller';
+export type { InteractionControllerConfig } from './controller';
+export type { ROIBounds, ROIShape } from './roi';
+export { getDefaultROIBounds, clampROIBounds } from './roi';

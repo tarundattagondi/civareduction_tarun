@@ -1,5 +1,5 @@
 /**
- * Type definitions for webxr module
+ * Type definitions for webxr module. No XR-specific code in data or renderer.
  */
 
 export interface XRSessionConfig {

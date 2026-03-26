@@ -12,6 +12,12 @@ export interface ReductionState {
   lodLevel: LodLevel;
 }
 
+/** Only one scalar field active at a time; previous value kept for rollback on failed switch. */
+export interface ScalarState {
+  activeScalarField: string;
+  previousScalarField: string | null;
+}
+
 /** Stats for the currently loaded volume (updated when volume or LOD changes). */
 export interface VolumeStats {
   dimensions: readonly [number, number, number];
@@ -22,5 +28,6 @@ export interface VolumeStats {
 
 export interface AppState {
   reduction: ReductionState;
+  scalar: ScalarState;
   volumeStats: VolumeStats | null;
 }

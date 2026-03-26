@@ -25,5 +25,9 @@
 
 // Export public API
 export type { XRSessionConfig, InputSourceEvent } from './types';
+export { isWebXRAvailable, checkXRSupport, supportsImmersiveVR } from './xr-feature-detection';
+export type { XRSupportResult } from './xr-feature-detection';
 export { XRSessionManager } from './xr-session-manager';
+export type { XRSessionState, XROpenGLRenderWindow } from './xr-session-manager';
 export { XRInputManager } from './xr-input-manager';
+export type { XRControllerRay } from './xr-input-manager';

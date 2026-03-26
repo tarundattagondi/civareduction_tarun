@@ -1,0 +1,14 @@
+# CIVA Reduction backend with TTK in Linux (Docker).
+# From project root: docker compose up --build
+# Then open app at http://localhost:5173 (run npm run dev separately).
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data/datasets:/data/datasets:ro
+    environment:
+      - DATA_DIR=/data/datasets

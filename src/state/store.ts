@@ -4,11 +4,18 @@
  */
 
 import type { AppState, LodLevel, VolumeStats } from './types';
+import { appConfig } from '@/config';
+
+const { topology } = appConfig;
 
 const initialState: AppState = {
   reduction: {
-    topologyThreshold: 0,
+    topologyThreshold: topology.thresholdDefault,
     lodLevel: 'high',
+  },
+  scalar: {
+    activeScalarField: 'ImageScalars',
+    previousScalarField: null,
   },
   volumeStats: null,
 };
@@ -57,6 +64,29 @@ function setVolumeStats(stats: VolumeStats | null): void {
   setState({ volumeStats: stats });
 }
 
+/** Set active scalar field (one at a time). Stores previous for rollback on failed switch. */
+function setActiveScalarField(fieldName: string): void {
+  setState({
+    scalar: {
+      activeScalarField: fieldName,
+      previousScalarField: state.scalar.activeScalarField,
+    },
+  });
+}
+
+/** Rollback to previous scalar field (e.g. after failed switch). */
+function rollbackScalarField(): void {
+  const prev = state.scalar.previousScalarField;
+  if (prev != null) {
+    setState({
+      scalar: {
+        activeScalarField: prev,
+        previousScalarField: null,
+      },
+    });
+  }
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.push(listener);
   return () => {
@@ -71,5 +101,7 @@ export const store = {
   setTopologyThreshold,
   setLodLevel,
   setVolumeStats,
+  setActiveScalarField,
+  rollbackScalarField,
   subscribe,
 };
